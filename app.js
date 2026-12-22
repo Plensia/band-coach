@@ -78,13 +78,16 @@ function render(){ let h=location.hash.slice(1); if(sheet.open) sheet.close(); p
   if(h==='play'&&!S) h=''; if(h!=='play'&&S){ remember(); S=null; say(''); awake(false); } if(h==='done'&&!last) h='';
   view=h; window.scrollTo(0,0);
   if(h==='play'){ awake(true); playerDom(); } else if(h==='done') doneView(); else if(h.startsWith('w-')&&W[h.slice(2)]) workoutView(h.slice(2)); else home(); }
+const canSave='serviceWorker' in navigator&&!!document.querySelector('link[rel=manifest]'); let saved=false, failed=false;
+const offText=()=>saved?'✓ Saved on this phone. Works without internet.':failed?'Not saved for offline use yet. Open it again with internet.':'Saving for offline use. Stay connected…';
+const offShow=()=>{ const e=$('#off'); if(e) e.textContent=offText(); };
 function home(){ const now=new Date(), mon=monday(now), di=(now.getDay()+6)%7, id=DAYS[now.getDay()], wk=week();
   const did=db.log.filter(l=>l.d>=iso(mon)), res=db.resume&&db.resume.d===iso(now)&&(db.resume.done>0||db.resume.i>0)?db.resume:null, doneToday=id&&did.some(l=>l.d===iso(now)&&l.id===id);
   const days=NAMES.map((n,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const w=DAYS[(i+1)%7],ok=did.some(l=>l.d===iso(d));return `<div class="day ${i===di?'today':''} ${ok?'done':''}">${n}<i aria-label="${ok?'Done':w?W[w].n:'Rest'}">${ok?'✓':w?w:'–'}</i></div>`}).join('');
   const card=res?`<div><div><p class="muted small">Not finished yet</p><h1>${W[res.id].n}</h1></div><button class="btn" data-a="resume">Continue workout</button>${id&&id!==res.id?`<button class="btn alt" data-go="w-${id}">Do today's instead: ${W[id].short.toLowerCase()}</button>`:''}</div>`
    :id?`<div><div><p class="muted small">${doneToday?'Done for today':'Today'}</p><h1>${W[id].n}</h1><p class="muted">About ${minutes(id)} minutes</p></div><button class="btn ${doneToday?'alt':''}" data-start="${id}">${doneToday?'Do it again':'Start workout'}</button><button class="btn alt" data-go="w-${id}">See the exercises</button></div>`
    :`<div><div><p class="muted small">Today</p><h1>Rest day</h1></div><p>Stretch, sleep well, and start again tomorrow with ${W.A.n.toLowerCase()}.</p></div>`;
-  app.innerHTML=`<div class="page"><header class="row"><div><h1>Band Coach</h1><p class="muted">Week ${wk}${wk%8===0?', an easier week':''} · ${did.length} ${did.length===1?'workout':'workouts'} this week</p></div></header>
+  app.innerHTML=`<div class="page"><header class="row"><div><h1>Band Coach</h1><p class="muted">Week ${wk}${wk%8===0?', an easier week':''} · ${did.length} ${did.length===1?'workout':'workouts'} this week</p>${canSave?`<p class="muted small" id="off" role="status">${offText()}</p>`:''}</div></header>
   <div class="week">${days}</div><section class="today-card"><canvas id="hero"></canvas>${card}</section>
   <section><h2>All workouts</h2><div class="list">${Object.entries(W).map(([k,w])=>`<button class="item" data-go="w-${k}"><span><b>${k==='W'?'':k+' · '}${w.n}</b><span class="muted small">About ${minutes(k)} minutes</span></span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</div></section>
   ${db.log.length?`<section><h2>Recent</h2><div class="list">${db.log.slice(-6).reverse().map(l=>`<div class="item"><span><b>${W[l.id].n}</b><span class="muted small">${parse(l.d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</span></span><span class="small">${l.sets} ${W[l.id].walk?'intervals':'sets'} · ${l.min} min</span></div>`).join('')}</div></section>`:''}
@@ -119,6 +122,7 @@ sheet.addEventListener('close',()=>{ previews=previews.filter(p=>p.cv.id!=='big'
 addEventListener('hashchange',render);
 document.addEventListener('visibilitychange',()=>{ if(!S) return; if(document.hidden){ if(!W[S.id].walk&&!S.paused) pause(true); } else if(!S.paused) awake(true); });
 let prompt=null; addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); prompt=e; if(view==='') render(); }); addEventListener('appinstalled',()=>{ prompt=null; if(view==='') render(); });
-if('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(canSave){ navigator.serviceWorker.ready.then(()=>{ saved=true; offShow(); });
+  navigator.serviceWorker.register('sw.js').then(g=>g.installing?.addEventListener('statechange',e=>{ if(e.target.state==='redundant'&&!saved){ failed=true; offShow(); } })).catch(()=>{ if(!saved){ failed=true; offShow(); } }); }
 render(); raf=requestAnimationFrame(loop);
 })();
