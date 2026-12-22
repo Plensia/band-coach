@@ -1,0 +1,2 @@
+{"name":"Band Coach","short_name":"Band Coach","description":"Guided resistance band workouts that work offline.","id":"./","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":"#ead9ea","theme_color":"#ead9ea",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
